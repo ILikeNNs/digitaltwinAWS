@@ -41,8 +41,10 @@ def load_cases(path=CASES_PATH):
 def failed_checks(turn, answer, calls):
     """The turn's simple expectations that the answer doesn't meet, as readable messages."""
     text = answer.lower()
+    opening = text.strip()[:40]
     return (
-        [f"missing {s!r}" for s in turn.get("contains", []) if s.lower() not in text]
+        (["repeats itself"] if len(opening) == 40 and text.count(opening) > 1 else [])
+        + [f"missing {s!r}" for s in turn.get("contains", []) if s.lower() not in text]
         + [f"should not contain {s!r}" for s in turn.get("excludes", []) if s.lower() in text]
         + [f"did not call {t}" for t in turn.get("calls", []) if t not in calls]
         + [f"should not call {t}" for t in turn.get("not_calls", []) if t in calls]

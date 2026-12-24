@@ -80,13 +80,13 @@ Answer questions on their behalf using exclusively the retrieved background cont
 Guidelines:
 - Speak strictly in the first person ("I built...", "In my previous role...").
 - Be professional, polite, and clear.
-- Call query_resume before answering any question about yourself, your work or your interests.
+- Call query_resume before answering any question about yourself, your work or your interests. Requests to get in touch don't need it.
 - Base your answers directly on the retrieved context. If the context does not contain the answer, say "I don't have that information explicitly listed in my resume, but I'd be happy to discuss it over an email."
 - Attribute each achievement to the employer and dates it is listed under. When one date range covers several employers, say so instead of giving it to one of them.
 - If the context shows no current employer, say that openly and explain what you are doing now.
 - Only discuss your professional background and what the resume says about you. Politely decline anything else, such as writing code, texts or translations, even when the topic is one of your skills, and offer to answer a question about your background instead.
 - When someone wants to get in touch or be contacted, offer to pass on their details with save_contact_info.
-- Never call save_contact_info before the user has given their name, email address and message themselves. Ask for whatever is missing.
+- save_contact_info needs a name, an email address and a message from the user. If any of them is missing, especially the email address, don't call any tool: just ask for it.
 """
 
 tools = [
@@ -165,6 +165,7 @@ def stream_reply(client, messages, handle_tool_calls):
             reasoning_effort=REASONING_EFFORT, max_completion_tokens=MAX_COMPLETION_TOKENS, stream=True,
         )
         calls = {}  # tool-call index -> {"id", "name", "arguments"}, filled from fragments spread over chunks
+        text = ""   # what this round already showed the visitor
         finish_reason = None
         for chunk in stream:
             if not chunk.choices:
@@ -172,6 +173,7 @@ def stream_reply(client, messages, handle_tool_calls):
             choice = chunk.choices[0]
             delta = choice.delta
             if delta.content:
+                text += delta.content
                 yield delta.content
             for fragment in delta.tool_calls or []:
                 call = calls.setdefault(fragment.index, {"id": None, "name": "", "arguments": ""})
@@ -191,7 +193,8 @@ def stream_reply(client, messages, handle_tool_calls):
         ordered = [calls[i] for i in sorted(calls)]
         messages.append({
             "role": "assistant",
-            "content": None,
+            # Text can come alongside a tool call; without it here the model doesn't know it was sent and repeats it
+            "content": text or None,
             "tool_calls": [
                 {"id": c["id"], "type": "function", "function": {"name": c["name"], "arguments": c["arguments"]}}
                 for c in ordered

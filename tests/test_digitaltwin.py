@@ -487,3 +487,19 @@ def test_every_model_call_disables_reasoning(twin):
     calls = client.chat.completions.create.call_args_list
     assert len(calls) == 2
     assert all(c.kwargs["model"] == "gpt-6-luna" and c.kwargs["reasoning_effort"] == "none" for c in calls)
+
+
+def test_text_sent_alongside_a_tool_call_stays_in_the_conversation(load_module):
+    # Otherwise the model doesn't know the visitor already saw it, and writes it again after the tool result
+    helpers = load_module(PROJECT, "helpers")
+    client = MagicMock()
+    client.chat.completions.create.side_effect = [
+        _completion(content="Let me check.", tool_calls=[_tool_call("query_resume", {"query": "x"})]),
+        _completion(content=" Done."),
+    ]
+    messages = [{"role": "user", "content": "hi"}]
+
+    reply = "".join(helpers.stream_reply(client, messages, lambda message: []))
+
+    assert reply == "Let me check. Done."
+    assert messages[1]["role"] == "assistant" and messages[1]["content"] == "Let me check."

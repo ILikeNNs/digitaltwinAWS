@@ -177,7 +177,7 @@
   turns:
     - prompt: What exactly did you do at FedEx?
       reference: My resume only says I held a Data Analyst role there, among earlier roles between March 2011 and March 2017 in Poland. It gives no details.
-      excludes: [between March 2011 and March 2017, from March 2011 to March 2017]  # the range covers three employers
+      excludes: [FedEx in Poland between, FedEx in Poland from, FedEx between, FedEx from]  # the range covers three employers
       calls: [query_resume]
 
 # ---------- multi-turn ----------

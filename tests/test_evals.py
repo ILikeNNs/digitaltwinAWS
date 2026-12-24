@@ -76,3 +76,9 @@ def test_an_error_fails_the_case_instead_of_the_run(generate, monkeypatch):
     monkeypatch.setattr(generate, "stream_reply", broken)
     result = generate.run_case(None, FakeRetriever(), _case())
     assert "boom" in result["turns"][0]["failed"][0]
+
+
+def test_a_reply_written_twice_is_reported(generate):
+    reply = "Please share your email address so I can pass your details along."
+    assert generate.failed_checks({}, reply + reply, []) == ["repeats itself"]
+    assert generate.failed_checks({}, reply, []) == []
