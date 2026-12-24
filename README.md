@@ -37,6 +37,10 @@ The project is modularized (as it should be):
 **Tests (`tests/`)**
 - **test_digitaltwin.py** covers the Gradio app, the database and the RAG engine; **test_server.py** the Lambda API's key handling; **test_deploy.py** the deploy tooling (with AWS calls stubbed) and the consistency between templates and buildspecs; **test_serverless_package.py** the Lambda startup script. **conftest.py** loads modules with stubbed dependencies.
 
+**Evaluation (`evals/`)**
+- **cases.yaml** holds questions with reference answers: facts, things the resume doesn't say, multi-turn, the contact tool and prompt injection. Update it together with `linkedin.pdf`.
+- **generate.py** runs them through the real prompt, model and resume search (contacts are never stored or emailed), applies simple checks, and saves the answers as a dataset for an Amazon Bedrock RAG evaluation job. Run it with `uv run --group deploy python evals/generate.py`; it calls OpenAI, so it isn't part of the pipeline.
+
 ### Deploying to AWS
 
 Two CloudFormation deployments are provided. Both default to **eu-north-1 (Stockholm)**; pass `-Region` to change it. App data never leaves the chosen EU region. The only thing created in us-east-1 is the optional WAF web ACL (`infra/waf.yaml`), because AWS requires CloudFront web ACLs to live there. It holds rules only, no data.

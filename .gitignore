@@ -17,3 +17,6 @@ __pycache__/
 # Build outputs
 dist/
 *.zip
+
+# Evaluation runs (evals/generate.py)
+evals/results/
