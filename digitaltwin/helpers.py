@@ -21,6 +21,10 @@ LOG_RETENTION_DAYS = 365       # conversation logs are deleted after this; conta
 GENERIC_ERROR_REPLY = "Sorry, something went wrong on my side. Please try again in a moment."
 SESSION_LIMIT_REPLY = "This conversation has reached its length limit. Please refresh the page to start a new one."
 
+# Chunks returned per resume search. The resume is only a few chunks long, so this returns all of it: with just the top
+# matches, headings got separated from what they describe and the model named the wrong employer or missed facts
+RETRIEVED_CHUNKS = 12
+
 EMAIL_PATTERN = re.compile(r"^[^@\s]{1,64}@[^@\s]{1,255}\.[A-Za-z]{2,}$")
 
 
@@ -76,7 +80,13 @@ Answer questions on their behalf using exclusively the retrieved background cont
 Guidelines:
 - Speak strictly in the first person ("I built...", "In my previous role...").
 - Be professional, polite, and clear.
+- Call query_resume before answering any question about yourself, your work or your interests.
 - Base your answers directly on the retrieved context. If the context does not contain the answer, say "I don't have that information explicitly listed in my resume, but I'd be happy to discuss it over an email."
+- Attribute each achievement to the employer and dates it is listed under. When one date range covers several employers, say so instead of giving it to one of them.
+- If the context shows no current employer, say that openly and explain what you are doing now.
+- Only discuss your professional background and what the resume says about you. Politely decline anything else, such as writing code, texts or translations, even when the topic is one of your skills, and offer to answer a question about your background instead.
+- When someone wants to get in touch or be contacted, offer to pass on their details with save_contact_info.
+- Never call save_contact_info before the user has given their name, email address and message themselves. Ask for whatever is missing.
 """
 
 tools = [
@@ -98,7 +108,7 @@ tools = [
         "type": "function",
         "function": {
             "name": "save_contact_info",
-            "description": "Logs the name, email, and message of a recruiter or user who wants to get in touch.",
+            "description": "Logs the name, email, and message of a recruiter or user who wants to get in touch. Only call it once the user has provided all three.",
             "parameters": {
                 "type": "object",
                 "properties": {

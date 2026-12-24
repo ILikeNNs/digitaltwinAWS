@@ -1,6 +1,8 @@
 import json
 import os
 
+from digitaltwin.helpers import RETRIEVED_CHUNKS
+
 EMBEDDING_MODEL = "text-embedding-3-small"
 INDEX_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "embeddings.json")
 
@@ -17,14 +19,14 @@ class Retriever:
         with open(index_path, encoding="utf-8") as f:
             self.chunks = json.load(f)["chunks"]
 
-    def retrieve_context(self, query, n_results=3):
-        """Fetches the most contextually relevant text fragments for a query."""
+    def retrieve_context(self, query, n_results=RETRIEVED_CHUNKS):
+        """Fetches the most contextually relevant text fragments for a query, in document order."""
         if not query:
             return ""
         query_vector = self.client.embeddings.create(model=EMBEDDING_MODEL, input=[query]).data[0].embedding
         ranked = sorted(
-            self.chunks,
-            key=lambda chunk: sum(a * b for a, b in zip(query_vector, chunk["embedding"])),
+            range(len(self.chunks)),
+            key=lambda i: sum(a * b for a, b in zip(query_vector, self.chunks[i]["embedding"])),
             reverse=True,
         )
-        return "\n\n".join(chunk["text"] for chunk in ranked[:n_results])
+        return "\n\n".join(self.chunks[i]["text"] for i in sorted(ranked[:n_results]))

@@ -4,6 +4,7 @@ import chromadb
 from chromadb.utils import embedding_functions
 
 from . import PROJECT_ROOT
+from .helpers import RETRIEVED_CHUNKS
 
 class RAGEngine:
     def __init__(self, api_key, db_path=os.path.join(os.getenv("DATA_DIR") or PROJECT_ROOT, "chroma_db")):
@@ -56,8 +57,8 @@ class RAGEngine:
         collection.add(documents=chunks, ids=ids, metadatas=metadatas)
         print(f"✅ Indexed {len(chunks)} chunks into ChromaDB.")
 
-    def retrieve_context(self, query, n_results=3):
-        """Fetches the most contextually relevant text fragments for a query."""
+    def retrieve_context(self, query, n_results=RETRIEVED_CHUNKS):
+        """Fetches the most contextually relevant text fragments for a query, in document order."""
         collection = self.chroma_client.get_or_create_collection(
             name=self.collection_name, 
             embedding_function=self.embedding_fn
@@ -66,4 +67,6 @@ class RAGEngine:
         documents = results.get('documents') or []
         if not documents or not documents[0]:
             return ""
-        return "\n\n".join(documents[0])
+        # Chroma returns the best match first; the ids ("chunk_<n>") carry the position in the document
+        in_order = sorted(zip(results["ids"][0], documents[0]), key=lambda match: int(match[0].rsplit("_", 1)[1]))
+        return "\n\n".join(document for _, document in in_order)

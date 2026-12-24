@@ -190,8 +190,9 @@ def test_retrieve_context_empty_results(rag, query_result):
     assert rag.retrieve_context("anything") == ""
 
 
-def test_retrieve_context_joins_documents(rag):
-    rag.chroma_client.get_or_create_collection.return_value.query.return_value = {"documents": [["a", "b"]]}
+def test_retrieve_context_joins_documents_in_resume_order(rag):
+    rag.chroma_client.get_or_create_collection.return_value.query.return_value = {
+        "ids": [["chunk_10", "chunk_2"]], "documents": [["b", "a"]]}
     assert rag.retrieve_context("skills", n_results=2) == "a\n\nb"
     rag.chroma_client.get_or_create_collection.return_value.query.assert_called_once_with(
         query_texts=["skills"], n_results=2
