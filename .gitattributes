@@ -4,6 +4,9 @@
 # Executed by bash on Lambda/Linux: must stay LF on every platform
 *.sh text eol=lf
 
+# Published byte for byte: the smoke test compares index.html with the live site, which the pipeline uploads with LF
+serverless/web/** text=auto eol=lf
+
 *.pdf binary
 *.png binary
 *.PNG binary
