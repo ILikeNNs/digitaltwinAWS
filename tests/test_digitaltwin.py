@@ -503,3 +503,42 @@ def test_text_sent_alongside_a_tool_call_stays_in_the_conversation(load_module):
 
     assert reply == "Let me check. Done."
     assert messages[1]["role"] == "assistant" and messages[1]["content"] == "Let me check."
+
+
+def _filtered(helpers, reply, size):
+    """The reply as the visitor sees it when it arrives in pieces of `size` characters."""
+    repeats = helpers.RepeatFilter()
+    pieces = [repeats.feed(reply[i:i + size]) for i in range(0, len(reply), size)]
+    return "".join(pieces) + repeats.finish()
+
+
+@pytest.mark.parametrize("size", [1, 7, 1000])
+def test_a_message_written_twice_is_shown_once(load_module, size):
+    helpers = load_module(PROJECT, "helpers")
+    first = "I'd be happy to pass along your request. What's your full name, email address, and a brief message to include?"
+    second = "Please share your full name, email address, and a brief message for me to pass along."  # a real reply
+    assert _filtered(helpers, first + "\n" + second, size) == first
+    assert _filtered(helpers, first + "\n\n" + second + "\n", size) == first
+
+
+@pytest.mark.parametrize("size", [1, 7, 1000])
+def test_different_lines_are_all_shown(load_module, size):
+    helpers = load_module(PROJECT, "helpers")
+    reply = ("My AWS certifications:\n\n- Machine Learning Engineer - Associate, September 2026\n"
+             "- Generative AI Developer - Professional, October 2026\n\nI also completed two courses this year.")
+    assert _filtered(helpers, reply, size) == reply
+
+
+def test_new_lines_keep_streaming(load_module):
+    # A clearly new line must not wait for its end, or long replies would arrive in blocks
+    repeats = load_module(PROJECT, "helpers").RepeatFilter()
+    repeats.feed("I worked at Bitstarz.\n")
+    assert repeats.feed("Before that I spent three years building churn models at Casumo") != ""
+
+
+def test_stream_reply_drops_the_second_copy(load_module):
+    helpers = load_module(PROJECT, "helpers")
+    client = MagicMock()
+    ask = "Please share your email address and a brief message about the job, and I can pass it along."
+    client.chat.completions.create.side_effect = [_completion(content=ask + "\n" + ask)]
+    assert "".join(helpers.stream_reply(client, [], lambda message: [])) == ask

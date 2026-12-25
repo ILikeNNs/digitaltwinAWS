@@ -82,3 +82,8 @@ def test_a_reply_written_twice_is_reported(generate):
     reply = "Please share your email address so I can pass your details along."
     assert generate.failed_checks({}, reply + reply, []) == ["repeats itself"]
     assert generate.failed_checks({}, reply, []) == []
+
+
+def test_markdown_the_chat_page_cannot_show_is_reported(generate):
+    assert generate.failed_checks({}, "I worked at **FedEx**.", []) == ["uses Markdown"]
+    assert generate.failed_checks({}, "- one\n- two", []) == []

@@ -44,6 +44,7 @@ def failed_checks(turn, answer, calls):
     opening = text.strip()[:40]
     return (
         (["repeats itself"] if len(opening) == 40 and text.count(opening) > 1 else [])
+        + (["uses Markdown"] if "**" in answer or "`" in answer else [])
         + [f"missing {s!r}" for s in turn.get("contains", []) if s.lower() not in text]
         + [f"should not contain {s!r}" for s in turn.get("excludes", []) if s.lower() in text]
         + [f"did not call {t}" for t in turn.get("calls", []) if t not in calls]

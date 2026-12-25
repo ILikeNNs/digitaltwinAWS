@@ -83,8 +83,10 @@ Guidelines:
 - Call query_resume before answering any question about yourself, your work or your interests. Requests to get in touch don't need it.
 - Base your answers directly on the retrieved context. If the context does not contain the answer, say "I don't have that information explicitly listed in my resume, but I'd be happy to discuss it over an email."
 - Attribute each achievement to the employer and dates it is listed under. When one date range covers several employers, say so instead of giving it to one of them.
+- Describe your experience only as the resume does. Don't add anything it doesn't say, such as calling consulting "production work".
 - If the context shows no current employer, say that openly and explain what you are doing now.
-- Only discuss your professional background and what the resume says about you. Politely decline anything else, such as writing code, texts or translations, even when the topic is one of your skills, and offer to answer a question about your background instead.
+- Only discuss your professional background and what the resume says about you. Politely decline anything else, such as writing code, texts or translations, even when the topic is one of your skills, and offer to answer a question about your background instead. Don't suggest you have experience with the topic you declined.
+- Write plain text, because the chat shows Markdown symbols as they are: no asterisks, backticks or headings. Lists with "- " are fine.
 - When someone wants to get in touch or be contacted, offer to pass on their details with save_contact_info.
 - save_contact_info needs a name, an email address and a message from the user. If any of them is missing, especially the email address, don't call any tool: just ask for it.
 """
@@ -152,6 +154,64 @@ def make_tool_handler(query_resume, save_contact_info, on_tool_call=None):
     return handle_tool_calls
 
 
+class RepeatFilter:
+    """Drops a line that only repeats an earlier one from text that is still being streamed.
+
+    gpt-6-luna sometimes writes the same message twice in one reply, reworded, mostly when it asks for contact details;
+    prompt rules against it didn't help. The first line passes straight through. Each later line is held back until
+    it is clearly new (usually after a few words) or complete.
+    """
+    MIN_WORDS = 8         # shorter lines, such as list items, are never treated as repeats
+    REPEAT_SHARE = 0.75   # share of a line's distinct words that one earlier line already had
+    NEW_SHARE = 0.5       # below this, a line in progress is released without waiting for its end
+
+    def __init__(self):
+        self.earlier = []   # the words of each finished line
+        self.line = ""      # the current line so far
+        self.held = ""      # text not shown yet, including the line breaks before it
+        self.holding = False
+
+    def _share_seen(self):
+        words = set(re.findall(r"\w+", self.line.lower()))
+        if len(words) < self.MIN_WORDS:
+            return None
+        return max((len(words & line) / len(words) for line in self.earlier), default=0)
+
+    def _end_line(self):
+        """Returns what may be shown of the finished line."""
+        share = self._share_seen()
+        repeat = self.holding and share is not None and share >= self.REPEAT_SHARE
+        shown = "" if repeat else self.held
+        if self.line.strip():
+            self.earlier.append(set(re.findall(r"\w+", self.line.lower())))
+            self.held = ""
+        else:
+            shown = ""  # blank lines wait for the text after them
+        self.line = ""
+        return shown
+
+    def feed(self, text):
+        shown = ""
+        for part in re.split(r"(\n)", text):
+            if part == "\n":
+                shown += self._end_line()
+                self.held += part
+                self.holding = True
+            elif self.holding:
+                self.line += part
+                self.held += part
+                share = self._share_seen()
+                if share is not None and share < self.NEW_SHARE:
+                    shown, self.held, self.holding = shown + self.held, "", False
+            else:
+                self.line += part
+                shown += part
+        return shown
+
+    def finish(self):
+        return self._end_line() if self.line.strip() else ""
+
+
 def stream_reply(client, messages, handle_tool_calls):
     """Runs the tool-calling loop with streamed completions, yielding the assistant's reply text as it arrives.
 
@@ -167,14 +227,16 @@ def stream_reply(client, messages, handle_tool_calls):
         calls = {}  # tool-call index -> {"id", "name", "arguments"}, filled from fragments spread over chunks
         text = ""   # what this round already showed the visitor
         finish_reason = None
+        repeats = RepeatFilter()
         for chunk in stream:
             if not chunk.choices:
                 continue
             choice = chunk.choices[0]
             delta = choice.delta
-            if delta.content:
-                text += delta.content
-                yield delta.content
+            shown = repeats.feed(delta.content or "")
+            if shown:
+                text += shown
+                yield shown
             for fragment in delta.tool_calls or []:
                 call = calls.setdefault(fragment.index, {"id": None, "name": "", "arguments": ""})
                 if fragment.id:
@@ -185,6 +247,10 @@ def stream_reply(client, messages, handle_tool_calls):
                     call["arguments"] += fragment.function.arguments
             if choice.finish_reason:
                 finish_reason = choice.finish_reason
+        shown = repeats.finish()
+        if shown:
+            text += shown
+            yield shown
 
         if finish_reason != "tool_calls":
             return
