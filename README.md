@@ -40,6 +40,12 @@ The project is modularized (as it should be):
 **Evaluation (`evals/`)**
 - **cases.yaml** holds questions with reference answers: facts, things the resume doesn't say, multi-turn, the contact tool and prompt injection. Update it together with `linkedin.pdf`.
 - **generate.py** runs them through the real prompt, model and resume search (contacts are never stored or emailed), applies simple checks, and saves the answers as a dataset for an Amazon Bedrock RAG evaluation job. Run it with `uv run --group deploy python evals/generate.py`; it calls OpenAI, so it isn't part of the pipeline.
+- **judge.py** has a stronger OpenAI model score the saved answers against the reference answers and the whole resume: correctness, faithfulness (claims the resume doesn't back are listed) and clarity. Run it with `uv run --group deploy python evals/judge.py evals/results/<run>`. The judge makes mistakes too, so read its reasons before acting on a score.
+- **report/index.html** is the full results page. GitHub doesn't render HTML files, so download it and open it in a browser.
+
+Results on 25 December 2026, three runs of 42 conversations per version:
+
+![Evaluation results: 124 of 126 conversations pass the simple checks, up from 106, and a judge model rates 96% of answers correct, up from 73%](screenshots/evaluation.png)
 
 ### Deploying to AWS
 
